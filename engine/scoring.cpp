@@ -73,7 +73,7 @@ std::vector<CityScore> Scoring::scoreCities(const std::vector<Fields> &rows, con
             if (warned.insert(row.category).second) std::cerr << "Normalized value out of range for city id: " << row.city_id << ", metric type id: " << row.metric_type_id << std::endl;
             continue;
         } else if (weights.find(row.category) == weights.end()) {
-            if (warned.insert(row.category).second) std::cerr << "Category not found for city id: " << row.city_id << ", metric type id: " << row.metric_type_id << std::endl;
+            std::cerr << "Category not found for city id: " << row.city_id << ", metric type id: " << row.metric_type_id << std::endl;
             continue;
         } else {
             grouped[row.city_id].categories[row.category].push_back(row.normalized_value);
@@ -93,10 +93,11 @@ std::vector<CityScore> Scoring::scoreCities(const std::vector<Fields> &rows, con
             weightTotal += w;
             if (weightTotal == 0.0) {
                 std::cerr << "City " << group.name << ", " << city_id << " has no weighted data" << std::endl;
+                continue;
             }
+        }
             score.total_score = weightedSum / weightTotal;
             scores.push_back(std::move(score));
-        }
     }
     return scores;
 }

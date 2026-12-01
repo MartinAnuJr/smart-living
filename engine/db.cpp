@@ -68,7 +68,7 @@ std::vector<Fields> Database::pullData()
             continue;
         }
 
-        std::cout << city_name << ", " << city_id << ", " << metric_type_id << ", " << category << ", " << normalized_value << std::endl;
+        // std::cout << city_name << ", " << city_id << ", " << metric_type_id << ", " << category << ", " << normalized_value << std::endl;
         Fields row{city_name, city_id, metric_type_id, category, normalized_value};
         rows.push_back(row);
     }
