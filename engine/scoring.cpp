@@ -70,34 +70,42 @@ std::vector<CityScore> Scoring::scoreCities(const std::vector<Fields> &rows, con
     {
         if (row.normalized_value < 0.0 || row.normalized_value > 1.0)
         {
-            if (warned.insert(row.category).second) std::cerr << "Normalized value out of range for city id: " << row.city_id << ", metric type id: " << row.metric_type_id << std::endl;
+            if (warned.insert(row.category).second)
+                std::cerr << "Normalized value out of range for city id: " << row.city_id << ", metric type id: " << row.metric_type_id << std::endl;
             continue;
-        } else if (weights.find(row.category) == weights.end()) {
+        }
+        else if (weights.find(row.category) == weights.end())
+        {
             std::cerr << "Category not found for city id: " << row.city_id << ", metric type id: " << row.metric_type_id << std::endl;
             continue;
-        } else {
+        }
+        else
+        {
             grouped[row.city_id].categories[row.category].push_back(row.normalized_value);
             grouped[row.city_id].name = row.city_name;
         }
     }
 
-    for (const auto& [city_id, group] : grouped) {
+    for (const auto &[city_id, group] : grouped)
+    {
         double weightedSum = 0.0, weightTotal = 0.0;
         CityScore score{city_id, group.name, 0.0, {}};
-        
-        for (const auto& [category, values] : group.categories) {
+
+        for (const auto &[category, values] : group.categories)
+        {
             double average = std::accumulate(values.begin(), values.end(), 0.0) / values.size();
             score.category_scores[category] = average;
             double w = weights.at(category);
             weightedSum += w * average;
             weightTotal += w;
-            if (weightTotal == 0.0) {
-                std::cerr << "City " << group.name << ", " << city_id << " has no weighted data" << std::endl;
-                continue;
-            }
         }
-            score.total_score = weightedSum / weightTotal;
-            scores.push_back(std::move(score));
+        if (weightTotal == 0.0)
+        {
+            std::cerr << "City " << group.name << ", " << city_id << " has no weighted data" << std::endl;
+            continue;
+        }
+        score.total_score = weightedSum / weightTotal;
+        scores.push_back(std::move(score));
     }
     return scores;
 }
