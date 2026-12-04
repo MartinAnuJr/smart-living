@@ -2,9 +2,11 @@ CREATE Table IF NOT EXISTS cities (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     state TEXT NOT NULL,
+    census_name TEXT NOT NULL,
     state_fips TEXT NOT NULL,
     place_fips TEXT NOT NULL,
-    UNIQUE (name, state)
+    population INTEGER NOT NULL,
+    UNIQUE (state_fips, place_fips)
 );
 
 CREATE Table IF NOT EXISTS sources (

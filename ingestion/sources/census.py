@@ -1,15 +1,27 @@
 from collections import defaultdict
+from typing import Iterable
+from typing import Final
 import requests
 import os
 import sqlite3
+import time
 from dotenv import load_dotenv
 
 load_dotenv()
+
+class CensusAPIError(Exception):
+    """Raised when the Census API returns an error or an unusable response."""
+
+    def __init__(self, message, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
 
 class CensusConfig:
     """
     Class that handles fetching data from Census API
     """
+    RETRIES: Final[int] = 3
+    TIMEOUT: Final[float] = 5.0
 
     def __init__(self):
         self.api_key = os.getenv("CENSUS_API_KEY")
@@ -29,6 +41,8 @@ class CensusConfig:
         self.STATE_FIPS = { "NC": "37", "NY": "36", "CA": "06" }
         self.PLACE_FIPS = {"Charlotte": "12000", "New York": "51000", "Los Angeles": "44000"}
 
+    PlaceKey = tuple[str, str]
+    PlaceData = dict[PlaceKey, dict[str, str]]
     def fetch_detail(self, state_fips):
         """
         Fetches detailed data for a given state FIPS code.
@@ -50,6 +64,44 @@ class CensusConfig:
             return response.json()
         else:
             raise Exception(f"Failed to fetch detail data: {response.status_code} - {response.text}")
+
+    def _fetch(self, base_url: str, variables: Iterable[str]) -> PlaceData:
+
+        pass
+
+    def _get_json(self, url, params):
+        last_error = None
+        last_status = None
+        for attempt in range(1, self.RETRIES + 1):
+            try:
+                response = requests.get(url, params=params, timeout=self.TIMEOUT)
+            except requests.RequestException as e:
+                last_error = e
+                print(f"Request failed on attempt {attempt}; Error: {type(e).__name__}")
+                if attempt < self.RETRIES: time.sleep(1.0)
+                continue
+            
+            if response.status_code == 200:
+                if "application/json" in response.headers.get("content-type", ""):
+                    try:
+                        return response.json()
+                    except requests.JSONDecodeError as e:
+                        raise CensusAPIError("Census API returned malformed JSON", status_code=response.status_code) from e
+                else:
+                    raise CensusAPIError("Verify CENSUS_API_KEY", status_code=response.status_code)    
+            elif response.status_code == 400:
+                raise CensusAPIError(f"Census API returned 400: {response.text}", status_code=response.status_code)
+            elif response.status_code == 404:
+                last_status = response.status_code
+                if attempt < self.RETRIES: time.sleep(1.0)
+                continue
+            elif 500 <= response.status_code < 600:
+                last_status = response.status_code
+                if attempt < self.RETRIES: time.sleep(1.0)
+                continue
+            else:
+                raise CensusAPIError(f"Unknown Error: {response.text[:200]}", status_code=response.status_code)
+        raise CensusAPIError(f"Census API request failed after {self.RETRIES} attempts (last status: {last_status})", status_code=last_status) from last_error
 
     def _group_cities_by_state(self):
         group = defaultdict(list)
