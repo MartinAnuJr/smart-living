@@ -17,5 +17,6 @@ public:
     Database& operator=(const Database&) = delete;
 
     std::vector<Fields> pullData();
+    bool writeScores(const std::vector<CityScore>&);
 
 };

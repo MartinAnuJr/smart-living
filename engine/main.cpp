@@ -11,8 +11,8 @@ int main()
     Scoring scoring({"economy", "education", "housing"});
     Scoring::Weights testWeights = {
         {"economy", .7},
-        {"education", .4},
-        {"housing", .9}};
+        {"education", .9},
+        {"housing", .2}};
 
     for (const auto &error : scoring.validateWeights(testWeights))
     {
@@ -32,6 +32,12 @@ int main()
 
         std::cout << "Total score: " << city.total_score << std::endl
                   << std::endl;
+    }
+
+    if (db.writeScores(scores)) {
+        std::cout << "writeScores successful" << std::endl;
+    } else {
+        std::cout << "writeScores failed" << std::endl;
     }
     return 0;
 }

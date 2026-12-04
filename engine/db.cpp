@@ -2,7 +2,6 @@
 #include <iostream>
 #include <optional>
 
-
 static std::optional<std::string> getText(sqlite3_stmt *stmt, int col)
 {
     if (sqlite3_column_type(stmt, col) == SQLITE_NULL)
@@ -68,7 +67,6 @@ std::vector<Fields> Database::pullData()
             continue;
         }
 
-        // std::cout << city_name << ", " << city_id << ", " << metric_type_id << ", " << category << ", " << normalized_value << std::endl;
         Fields row{city_name, city_id, metric_type_id, category, normalized_value};
         rows.push_back(row);
     }
@@ -80,4 +78,81 @@ std::vector<Fields> Database::pullData()
 
     sqlite3_finalize(stmt);
     return rows;
+}
+
+bool Database::writeScores(const std::vector<CityScore> &scores)
+{
+    char *errmsg = nullptr;
+    if (sqlite3_exec(db, "BEGIN", nullptr, nullptr, &errmsg) != SQLITE_OK)
+    {
+        std::cerr << "Transaction BEGIN failed: " << errmsg << std::endl;
+        sqlite3_free(errmsg);
+        return false;
+    }
+
+    const char *delete_sql = "DELETE FROM city_scores; DELETE FROM city_category_scores";
+    if (sqlite3_exec(db, delete_sql, nullptr, nullptr, &errmsg) != SQLITE_OK) {
+        std::cerr << "Deletion failed: " << errmsg << std::endl;
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, &errmsg);
+        sqlite3_free(errmsg);
+        return false;
+    }
+
+
+    const char *insert_city = "INSERT INTO city_scores (city_id, total_score) VALUES (?, ?)";
+    const char *insert_category = "INSERT INTO city_category_scores (city_id, category, score) VALUES (?, ?, ?)";
+
+                           
+    sqlite3_stmt *city_stmt = nullptr;
+    if (sqlite3_prepare_v2(db, insert_city, -1, &city_stmt, nullptr) != SQLITE_OK)
+    {
+        std::cerr << "City prepare failed " << sqlite3_errmsg(db) << std::endl;
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+        return false;
+    }
+    
+    sqlite3_stmt *category_stmt = nullptr;
+    if (sqlite3_prepare_v2(db, insert_category, -1, &category_stmt, nullptr) != SQLITE_OK)
+    {
+        std::cerr << "Category prepare failed " << sqlite3_errmsg(db) << std::endl;
+        sqlite3_finalize(city_stmt);
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+        return false;
+    }
+
+    bool success = true;
+    for (const auto& city_score : scores) {
+        if (!success) break;
+
+        sqlite3_bind_int(city_stmt, 1, city_score.city_id);
+        sqlite3_bind_double(city_stmt, 2, city_score.total_score);
+
+        if (sqlite3_step(city_stmt) != SQLITE_DONE) {
+            std::cerr << "City Score Write failed: " << sqlite3_errmsg(db) << std::endl;
+            success = false;
+            break;
+        }
+
+        sqlite3_reset(city_stmt);
+        sqlite3_clear_bindings(city_stmt);
+
+        for (const auto& [category, score] : city_score.category_scores) {
+            sqlite3_bind_int(category_stmt, 1, city_score.city_id);
+            sqlite3_bind_text(category_stmt, 2, category.c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_double(category_stmt, 3, score);
+
+            if (sqlite3_step(category_stmt) != SQLITE_DONE) {
+                std::cerr << "Category Score Write failed: " << sqlite3_errmsg(db) << std::endl;
+                success = false;
+                break;
+            }
+
+            sqlite3_reset(category_stmt);
+            sqlite3_clear_bindings(category_stmt);
+        }
+    }
+    sqlite3_finalize(city_stmt);
+    sqlite3_finalize(category_stmt);
+    sqlite3_exec(db, success ? "COMMIT;" : "ROLLBACK;", nullptr, nullptr, nullptr);
+    return success;
 }

@@ -43,12 +43,11 @@ CREATE Table IF NOT EXISTS city_scores (
     FOREIGN KEY (city_id) REFERENCES cities(id)
 );
 
-CREATE Table IF NOT EXISTS city_metric_scores (
+CREATE Table IF NOT EXISTS city_category_scores (
     city_id INTEGER NOT NULL,
-    metric_type_id INTEGER NOT NULL,
+    category TEXT NOT NULL,
     score REAL NOT NULL,
     timestamp TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (city_id, metric_type_id),
-    FOREIGN KEY (city_id) REFERENCES cities(id),
-    FOREIGN KEY (metric_type_id) REFERENCES metric_types(id)
+    PRIMARY KEY (city_id, category),
+    FOREIGN KEY (city_id) REFERENCES cities(id)
 );
